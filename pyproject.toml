@@ -50,6 +50,14 @@ dependencies = [
 # 说明：workswarm 为过渡期硬依赖（见上方 dependencies 首行）。待 gateway 侧
 # jiuwenswarm.* 引用清零后移除，届时本包可完全独立安装。
 
+[dependency-groups]
+# UT 流水线所需的最小测试工具链
+dev = [
+    "pytest>=8.3.5",
+    "pytest-asyncio>=1.0.0",
+    "pytest-cov>=7.0.0",
+]
+
 [project.scripts]
 jiuwenswarm-gateway = "jiuwenswarm_gateway.app_gateway:main"
 jiuwenswarm-acp = "jiuwenswarm_gateway.channel_manager.protocol.acp.acp_connect:main"
