@@ -163,10 +163,10 @@ uv run jiuwenswarm-gateway --port 19500
 
 就绪标志（日志）：
 
-- `Gateway lock acquired` —— 工作区单例锁获取成功
+- 未出现 `[App] Another Gateway is already serving this workspace` —— 工作区单例锁获取成功
 - `[ExtensionManager] 加载 ...` —— 扩展加载
-- `Uvicorn running on http://127.0.0.1:19500` —— WebChannel 就绪
-- `[Cron] loaded N jobs ...` / `background_cleanup: started` —— cron 与后台清理启动
+- `Uvicorn running on http://127.0.0.1:19000` —— WebChannel 就绪
+- `[Cron] loaded N job(s) from ...` / `background_cleanup: started ...` —— cron 与后台清理启动
 
 ## 5. 上游功能验证
 
