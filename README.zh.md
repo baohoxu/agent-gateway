@@ -9,7 +9,7 @@
   ·
   <a href="README.md">English</a>
   ·
-  <a href="docs/local-validation.md">本地验证</a>
+  <a href="docs/zh/how-to/local-validation.md">本地验证</a>
   ·
   <a href="https://gitcode.com/openJiuwen/jiuwenswarm">JiuwenSwarm</a>
 </p>
@@ -28,7 +28,7 @@ Gateway 以独立 Python 包 `jiuwenswarm-gateway` 构建和运行，提供两�
 
 > 本仓目前用于搭建独立流水线。过渡期内本包仍依赖 `workswarm`（即 `jiuwenswarm.*` 模块），待 import 解耦完成后移除。
 
-### 为什么选择 JiuwenSwarm Gateway
+## 核心特性
 
 | 能力 | 价值 |
 | --- | --- |
@@ -42,29 +42,21 @@ Gateway 以独立 Python 包 `jiuwenswarm-gateway` 构建和运行，提供两�
 | 健康检查与心跳 | 周期性健康检查与心跳让 Gateway / AgentServer 状态可观测，便于守护进程拉起异常的一半 |
 | 多实例隔离 | `JIUWENSWARM_HOME` / `JIUWENSWARM_DATA_DIR` 隔离工作区，工作区锁避免两个 Gateway 服务同一实例 |
 
-## 架构
+## 相关文档
 
-```text
- Web UI / TUI / ACP / IM 渠道
-              │  WebSocket（E2A 帧）
-              ▼
-     JiuwenSwarm Gateway
-       ├─ MessageHandler + ChannelManager
-       ├─ WebChannel（uvicorn）/ TUI 路由
-       ├─ cron 调度器 · 心跳 · 健康检查
-       └─ 路由 / 会话绑定
-              │  AgentServer WebSocket（E2A）
-              ▼
-      jiuwenswarm-agentserver
-```
-
-Gateway 不承担 Agent 执行：所有涉及工作区、模型凭据与工具沙箱的操作都由 AgentServer 完成。
+- [文档导航](docs/README.md) —— 教程、操作指南、参考与架构说明
+- [示例](examples/README.md) —— 可运行的 Mock AgentServer 示例
+- [本地功能验证](docs/zh/how-to/local-validation.md) —— 端到端验证流程
+- [变更记录](https://gitcode.com/openJiuwen/agent-gateway/releases)
 
 ## 环境要求
 
-- Python 3.11 ~ 3.13
-- [uv](https://docs.astral.sh/uv/)
-- 可访问 `gitcode.com`（依赖含 git 源）
+| 依赖 | 要求 |
+| --- | --- |
+| 操作系统 | Linux / macOS / Windows |
+| Python | 3.11 ~ 3.13 |
+| uv | 已安装 |
+| 网络 | 可访问 `gitcode.com`（依赖含 git 源） |
 
 ## 安装
 
@@ -95,6 +87,14 @@ pip install dist/jiuwenswarm_gateway-*.whl
 
 ## 快速上手
 
+先在一个终端启动下游 AgentServer（也可使用 [examples/mock-agent-server](examples/mock-agent-server/) 中的 Mock 服务）：
+
+```bash
+uv run jiuwenswarm-agentserver --port 18092
+```
+
+再在另一个终端启动 Gateway：
+
 ```bash
 # 为本实例隔离工作区
 export JIUWENSWARM_HOME="$PWD/.local-home"
@@ -116,7 +116,27 @@ uv run jiuwenswarm-gateway --port 19000
 
 若出现 `[App] Another Gateway is already serving this workspace`，说明同一工作区已有 Gateway 在运行，需先停止旧进程或更换 `JIUWENSWARM_HOME`。
 
-### 命令行参数
+完整自包含流程（Mock 下游 + `chat.send` 往返）见[快速开始](docs/zh/tutorial/01-quick-start.md)。
+
+## 架构
+
+```text
+ Web UI / TUI / ACP / IM 渠道
+              │  WebSocket（E2A 帧）
+              ▼
+     JiuwenSwarm Gateway
+       ├─ MessageHandler + ChannelManager
+       ├─ WebChannel（uvicorn）/ TUI 路由
+       ├─ cron 调度器 · 心跳 · 健康检查
+       └─ 路由 / 会话绑定
+              │  AgentServer WebSocket（E2A）
+              ▼
+      jiuwenswarm-agentserver
+```
+
+Gateway 不承担 Agent 执行：所有涉及工作区、模型凭据与工具沙箱的操作都由 AgentServer 完成。详见[架构说明](docs/zh/explanation/architecture.md)。
+
+## 命令行参数
 
 | 参数 | 说明 |
 | --- | --- |
@@ -161,11 +181,11 @@ health_check:
 | 国内 | 小艺、飞书、钉钉、企业微信、个人微信 |
 | 海外 | Telegram、Discord、Slack、WhatsApp |
 
-各平台能力有差异：小艺与 WhatsApp 仅支持私聊；飞书、企业微信、钉钉、Telegram、Discord、Slack 还支持群聊，通常通过 @机器人 使用。飞书与企业微信额外支持数字人功能。
+各平台能力有差异：小艺与 WhatsApp 仅支持私聊；飞书、企业微信、钉钉、Telegram、Discord、Slack 还支持群聊，通常通过 @机器人 使用。飞书与企业微信额外支持数字人功能。详见[配置渠道](docs/zh/how-to/configure-channels.md)。
 
 ## 本地验证
 
-[本地功能验证指南](docs/local-validation.md) 提供了一套自包含流程：用 Mock AgentServer 模拟下游，经 Gateway 的 `/tui` 路由走通上游往返，覆盖安装、工作区隔离、端口配置、启动标志、`chat.send` 链路与常见问题排查。
+[本地功能验证指南](docs/zh/how-to/local-validation.md) 提供了一套自包含流程：用 Mock AgentServer 模拟下游，经 Gateway 的 `/tui` 路由走通上游往返，覆盖安装、工作区隔离、端口配置、启动标志、`chat.send` 链路与常见问题排查。
 
 ## 构建
 
@@ -196,13 +216,6 @@ bash scripts/build.sh --no-clean   # 保留 build/ 历史产物
 - `htmlcov/index.html`
 - `coverage.xml`
 
-## 文档导航
-
-- 本地验证：[docs/local-validation.md](docs/local-validation.md)
-- E2A 协议（上游）：[E2A 协议](https://github.com/openJiuwen-ai/jiuwenswarm/blob/develop/docs/zh/E2A-protocol.md)
-- JiuwenSwarm 文档：[文档导航](https://github.com/openJiuwen-ai/jiuwenswarm/blob/develop/docs/README.md)
-- 开源软件声明：[OPEN_SOURCE_SOFTWARE_NOTICE.md](OPEN_SOURCE_SOFTWARE_NOTICE.md)
-
 ## 参与贡献
 
 欢迎开发者参与 JiuwenSwarm Gateway 的建设：
@@ -210,7 +223,7 @@ bash scripts/build.sh --no-clean   # 保留 build/ 历史产物
 - 提交 Bug、功能建议或使用问题：[Issues](https://gitcode.com/openJiuwen/agent-gateway/issues)
 - 提交代码、文档或示例：[Pull Requests](https://gitcode.com/openJiuwen/agent-gateway/pulls)
 
-贡献前请阅读 [贡献指南](https://github.com/openJiuwen-ai/jiuwenswarm/blob/develop/docs/zh/贡献指南.md)，了解调试流程、代码风格和提交规范。
+贡献前请阅读 [贡献指南](CONTRIBUTING.md)，了解调试流程、代码风格和提交规范。
 
 ## 加入社区
 
