@@ -9,7 +9,7 @@
   ·
   <a href="README.zh.md">Chinese</a>
   ·
-  <a href="docs/local-validation.md">Local Validation</a>
+  <a href="docs/en/how-to/local-validation.md">Local Validation</a>
   ·
   <a href="https://gitcode.com/openJiuwen/jiuwenswarm">JiuwenSwarm</a>
 </p>
@@ -28,7 +28,7 @@ The gateway builds and runs as its own Python package `jiuwenswarm-gateway` with
 
 > This repository is being prepared for an independent pipeline. During the transition the package still depends on `workswarm` (the `jiuwenswarm.*` modules) and will shed that dependency once the import decoupling is complete.
 
-### Why JiuwenSwarm Gateway
+## Core Features
 
 | Capability                     | Value                                                                                                                                                                                          |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -42,29 +42,21 @@ The gateway builds and runs as its own Python package `jiuwenswarm-gateway` with
 | Health & heartbeat             | Periodic health checks and heartbeat keep the gateway/AgentServer pair observable and let the supervisor restart a stuck half                                                                   |
 | Multi-instance isolation       | `JIUWENSWARM_HOME` / `JIUWENSWARM_DATA_DIR` isolate workspaces, and a workspace lock prevents two gateways from serving the same instance                                                        |
 
-## Architecture
+## Related Documents
 
-```text
- Web UI / TUI / ACP / IM channels
-              │  WebSocket (E2A frames)
-              ▼
-     JiuwenSwarm Gateway
-       ├─ MessageHandler + ChannelManager
-       ├─ WebChannel (uvicorn) / TUI route
-       ├─ Cron scheduler · heartbeat · health check
-       └─ routing / session binding
-              │  AgentServer WebSocket (E2A)
-              ▼
-      jiuwenswarm-agentserver
-```
-
-The gateway is stateless with respect to agent execution: everything that touches the workspace, the model credentials or the tool sandbox is executed by the AgentServer.
+- [Documentation](docs/README_EN.md) — tutorial, how-to, reference, and explanation
+- [Examples](examples/README.md) — runnable mock AgentServer example
+- [Local Validation](docs/en/how-to/local-validation.md) — end-to-end validation walkthrough
+- [Release Notes](https://gitcode.com/openJiuwen/agent-gateway/releases)
 
 ## Requirements
 
-- Python 3.11 ~ 3.13
-- [uv](https://docs.astral.sh/uv/)
-- Network access to `gitcode.com` (dependencies include git sources)
+| Dependency | Requirement |
+| --- | --- |
+| Operating system | Linux / macOS / Windows |
+| Python | 3.11 ~ 3.13 |
+| uv | Installed |
+| Network | Access to `gitcode.com` (dependencies include git sources) |
 
 ## Install
 
@@ -95,6 +87,14 @@ pip install dist/jiuwenswarm_gateway-*.whl
 
 ## Quick Start
 
+Start the downstream AgentServer in one terminal (or use the mock from [examples/mock-agent-server](examples/mock-agent-server/)):
+
+```bash
+uv run jiuwenswarm-agentserver --port 18092
+```
+
+Then start the gateway in another terminal:
+
 ```bash
 # Keep the workspace of this instance separate
 export JIUWENSWARM_HOME="$PWD/.local-home"
@@ -116,7 +116,27 @@ Ready markers in the log:
 
 A `[App] Another Gateway is already serving this workspace` error means another gateway holds the workspace lock; stop it or use a different `JIUWENSWARM_HOME`.
 
-### Command-Line Options
+For a fully self-contained walkthrough (mock downstream + `chat.send` round trip), see [Quick Start](docs/en/tutorial/01-quick-start.md).
+
+## Architecture
+
+```text
+ Web UI / TUI / ACP / IM channels
+              │  WebSocket (E2A frames)
+              ▼
+     JiuwenSwarm Gateway
+       ├─ MessageHandler + ChannelManager
+       ├─ WebChannel (uvicorn) / TUI route
+       ├─ Cron scheduler · heartbeat · health check
+       └─ routing / session binding
+              │  AgentServer WebSocket (E2A)
+              ▼
+      jiuwenswarm-agentserver
+```
+
+The gateway is stateless with respect to agent execution: everything that touches the workspace, the model credentials or the tool sandbox is executed by the AgentServer. See [Architecture](docs/en/explanation/architecture.md) for details.
+
+## Command-Line Options
 
 | Option                          | Description                                                                                   |
 | ------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -161,11 +181,11 @@ Enable a channel in the Web UI, or in `config.yaml` with `enabled: true` and tha
 | China         | Xiaoyi, Feishu (Lark), DingTalk, WeCom (WeChat Work), Personal WeChat                                                                                                                                                                                       |
 | International | Telegram, Discord, Slack, WhatsApp                                                                                                                                                                                                                          |
 
-Capabilities differ per platform: Xiaoyi and WhatsApp are private chat only; Feishu, WeCom, DingTalk, Telegram, Discord and Slack also work in groups, usually by @mentioning the bot. Feishu and WeCom additionally support the Digital Avatar feature. See [Channels](https://github.com/openJiuwen-ai/jiuwenswarm/blob/develop/docs/en/Channels.md).
+Capabilities differ per platform: Xiaoyi and WhatsApp are private chat only; Feishu, WeCom, DingTalk, Telegram, Discord and Slack also work in groups, usually by @mentioning the bot. Feishu and WeCom additionally support the Digital Avatar feature. See [Configure Channels](docs/en/how-to/configure-channels.md).
 
 ## Local Validation
 
-A self-contained walkthrough that mocks the AgentServer and drives the gateway through its `/tui` route is in [docs/local-validation.md](docs/local-validation.md). It covers install, workspace isolation, ports, startup markers, an upstream `chat.send` round trip and troubleshooting.
+A self-contained walkthrough that mocks the AgentServer and drives the gateway through its `/tui` route is in [docs/en/how-to/local-validation.md](docs/en/how-to/local-validation.md). It covers install, workspace isolation, ports, startup markers, an upstream `chat.send` round trip and troubleshooting.
 
 ## Build
 
@@ -196,13 +216,6 @@ Artifacts are written to `dist/`:
 - `htmlcov/index.html`
 - `coverage.xml`
 
-## Documentation
-
-- Local validation: [docs/local-validation.md](docs/local-validation.md)
-- E2A protocol (upstream): [E2A Protocol](https://github.com/openJiuwen-ai/jiuwenswarm/blob/develop/docs/en/E2A-protocol.md)
-- JiuwenSwarm documentation: [Docs (EN)](https://github.com/openJiuwen-ai/jiuwenswarm/blob/develop/docs/README_EN.md)
-- Open-source notice: [OPEN_SOURCE_SOFTWARE_NOTICE.md](OPEN_SOURCE_SOFTWARE_NOTICE.md)
-
 ## Contributing
 
 We welcome developers to contribute to JiuwenSwarm Gateway:
@@ -210,7 +223,7 @@ We welcome developers to contribute to JiuwenSwarm Gateway:
 - Report bugs, feature requests, or usage issues: [Issues](https://gitcode.com/openJiuwen/agent-gateway/issues)
 - Submit code, documentation, or examples: [Pull Requests](https://gitcode.com/openJiuwen/agent-gateway/pulls)
 
-Before contributing, read the [Contributing Guide](https://github.com/openJiuwen-ai/jiuwenswarm/blob/develop/docs/en/Contributing.md) for the debugging workflow, code style, and commit conventions.
+Before contributing, read the [Contributing Guide](CONTRIBUTING.en.md) for the debugging workflow, code style, and commit conventions.
 
 ## Community
 

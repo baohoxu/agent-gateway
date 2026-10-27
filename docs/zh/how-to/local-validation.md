@@ -1,9 +1,11 @@
 # Gateway 本地功能验证指南
 
-在本地用 venv 模拟上下游接口，验证 `jiuwenswarm-gateway` 的基本功能（启动、下游连接、上游 WebSocket 往返）。
+在本地用 Mock AgentServer 模拟上下游接口，验证 `jiuwenswarm-gateway` 的基本功能（启动、下游连接、上游 WebSocket 往返）。
 
 - **下游（South）**：AgentServer WebSocket，本指南用 Mock 服务代替真实 AgentServer。
 - **上游（North）**：Gateway 内置的 `/tui` WebSocket 路由（帧格式与真实客户端一致）。
+
+> 如需最短的首次运行路径，请先阅读[快速开始](../tutorial/01-quick-start.md)。本文侧重完整验证步骤与排错。
 
 ## 0. 前置条件
 
@@ -68,84 +70,12 @@ health_check:
 
 ## 3. 启动下游 Mock AgentServer
 
-保存为 `scripts/mock_agent_server.py`（使用 `uv run` 执行，可直接 import 项目包）：
-
-```python
-"""Mock AgentServer：连接即回 connection.ack，请求回 Echo。"""
-
-import asyncio
-import json
-import sys
-
-from jiuwenswarm.common.schema.agent import AgentResponse, AgentResponseChunk
-from jiuwenswarm.common.e2a.wire_codec import (
-    encode_agent_chunk_for_wire,
-    encode_agent_response_for_wire,
-)
-from websockets.legacy.server import serve
-
-
-async def handler(ws):
-    # 必须发送：Gateway 依赖该帧将 server_ready 置为 True
-    await ws.send(
-        json.dumps(
-            {
-                "type": "event",
-                "event": "connection.ack",
-                "payload": {"status": "ready", "readiness": "AGENT_READY"},
-            }
-        )
-    )
-    print("MOCK_CONNECT", flush=True)
-    try:
-        async for raw in ws:
-            data = json.loads(raw)
-            req_id = data.get("request_id", "")
-            ch_id = data.get("channel") or data.get("channel_id", "")
-            params = data.get("params", {})
-            print("MOCK_RECV", data.get("method"), json.dumps(params, ensure_ascii=False)[:300], flush=True)
-            if data.get("is_stream"):
-                for i, part in enumerate(["流式-1 ", "流式-2 ", "流式-3(完)"]):
-                    chunk = AgentResponseChunk(
-                        request_id=req_id,
-                        channel_id=ch_id,
-                        payload={"content": part},
-                        is_complete=i == 2,
-                    )
-                    await ws.send(
-                        json.dumps(
-                            encode_agent_chunk_for_wire(chunk, response_id=req_id, sequence=i),
-                            ensure_ascii=False,
-                        )
-                    )
-            else:
-                resp = AgentResponse(
-                    request_id=req_id,
-                    channel_id=ch_id,
-                    ok=True,
-                    payload={"content": f"Echo: {json.dumps(params, ensure_ascii=False)}"},
-                )
-                await ws.send(
-                    json.dumps(encode_agent_response_for_wire(resp, response_id=req_id), ensure_ascii=False)
-                )
-    except Exception:  # 连接断开即退出
-        pass
-
-
-async def main() -> None:
-    port = int(sys.argv[1])
-    server = await serve(handler, "127.0.0.1", port, ping_interval=None)
-    print(f"MOCK_READY ws://127.0.0.1:{port}", flush=True)
-    await server.wait_closed()
-
-
-asyncio.run(main())
-```
+示例脚本已随仓提供：[examples/mock-agent-server/mock_agent_server.py](../../../examples/mock-agent-server/mock_agent_server.py)。它连接后回 `connection.ack`，对请求回 Echo，并支持流式分片。
 
 启动（终端 A）：
 
 ```bash
-uv run python scripts/mock_agent_server.py 19501
+uv run python examples/mock-agent-server/mock_agent_server.py 19501
 # 输出 MOCK_READY ws://127.0.0.1:19501
 ```
 
@@ -165,49 +95,15 @@ uv run jiuwenswarm-gateway --port 19500
 
 - 未出现 `[App] Another Gateway is already serving this workspace` —— 工作区单例锁获取成功
 - `[ExtensionManager] 加载 ...` —— 扩展加载
-- `Uvicorn running on http://127.0.0.1:19000` —— WebChannel 就绪
+- `Uvicorn running on http://127.0.0.1:19500` —— WebChannel 就绪
 - `[Cron] loaded N job(s) from ...` / `background_cleanup: started ...` —— cron 与后台清理启动
 
 ## 5. 上游功能验证
 
-终端 C（保存为 `scripts/gw_client.py`）：
-
-```python
-"""模拟上游客户端：经 /tui 路由发 chat.send，并打印 Gateway 回推的事件。"""
-
-import asyncio
-import json
-import sys
-
-import websockets
-
-
-async def main() -> None:
-    async with websockets.connect(sys.argv[1]) as ws:
-        await ws.send(
-            json.dumps(
-                {
-                    "type": "req",
-                    "id": "req-chat",
-                    "method": "chat.send",
-                    "params": {"session_id": "sess_test", "content": "hello gateway", "mode": "agent.plan"},
-                }
-            )
-        )
-        deadline = asyncio.get_running_loop().time() + 15
-        while asyncio.get_running_loop().time() < deadline:
-            raw = await asyncio.wait_for(ws.recv(), timeout=15)
-            frame = json.loads(raw)
-            print("RECV", json.dumps(frame, ensure_ascii=False)[:400], flush=True)
-            if frame.get("type") == "res" and frame.get("id") == "req-chat":
-                break
-
-
-asyncio.run(main())
-```
+客户端示例已随仓提供：[examples/mock-agent-server/gw_client.py](../../../examples/mock-agent-server/gw_client.py)。它经 `/tui` 路由发送 `chat.send`，并打印 Gateway 回推的事件。
 
 ```bash
-uv run python scripts/gw_client.py ws://127.0.0.1:19502/tui
+uv run python examples/mock-agent-server/gw_client.py ws://127.0.0.1:19502/tui
 ```
 
 期望输出（顺序）：
@@ -269,3 +165,11 @@ PYTHONPATH=/path/to/agent-gateway \
 ```
 
 注意：该 venv 需已安装 workswarm 的完整依赖（workswarm 仓库自身 `.venv` 满足）。
+
+---
+
+## 返回导航
+
+- [返回文档首页](../../README.md)
+- [快速开始](../tutorial/01-quick-start.md)
+- [命令行与环境变量参考](../reference/cli-and-environment.md)
